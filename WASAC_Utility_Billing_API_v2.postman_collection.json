@@ -1,0 +1,1488 @@
+{
+  "info": {
+    "name": "WASAC/REG Utility Billing System API - Full Audit Edition",
+    "description": "Complete Postman Collection with automatic notification/audit verification. Every action is logged and verified via test scripts. After each action, call the notification endpoints to confirm the audit trail.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "version": {
+      "major": 2,
+      "minor": 0,
+      "patch": 0
+    }
+  },
+  "item": [
+    {
+      "name": "1. Authentication",
+      "description": "Public endpoints. Login/Register responses automatically set the {{token}} collection variable for all other requests. Auth events are logged to notification_logs.",
+      "item": [
+        {
+          "name": "Register New User",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullNames\": \"Test Customer\",\n  \"email\": \"test.customer@example.com\",\n  \"phoneNumber\": \"+250788000001\",\n  \"password\": \"TestPass123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "register"]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.token) {",
+                  "    pm.collectionVariables.set('token', jsonData.token);",
+                  "    console.log('Token set from register:', jsonData.token.substring(0,20) + '...');",
+                  "}",
+                  "pm.test('Status 200 - Register OK', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Token present', function () { pm.expect(jsonData.token).to.be.a('string').and.to.have.lengthOf.at.least(10); });",
+                  "pm.test('Has ROLE_CUSTOMER', function () { pm.expect(jsonData.roles).to.include('ROLE_CUSTOMER'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login as Admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@wasac.rw\",\n  \"password\": \"Admin123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "login"]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.token) {",
+                  "    pm.collectionVariables.set('token', jsonData.token);",
+                  "    console.log('Admin token set:', jsonData.token.substring(0,20) + '...');",
+                  "}",
+                  "pm.test('Status 200 - Login OK', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Has ROLE_ADMIN', function () { pm.expect(jsonData.roles).to.include('ROLE_ADMIN'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Customer Management",
+      "description": "Admin only. Requires {{token}}. Creates notification_log entry for every action.",
+      "item": [
+        {
+          "name": "Create Customer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullNames\": \"Jean Bosco Ndayisaba\",\n  \"nationalId\": \"119907008765432\",\n  \"email\": \"fabricecoder009@gmail.com\",\n  \"phoneNumber\": \"+250788111222\",\n  \"address\": \"KK 321 Ave, Kigali, Rwanda\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customers",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customers"]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.id) {",
+                  "    pm.collectionVariables.set('customer_id', jsonData.id);",
+                  "    console.log('Customer ID:', jsonData.id);",
+                  "}",
+                  "pm.test('Status 200 - Customer created', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Customer email matches', function () { pm.expect(jsonData.email).to.eql('fabricecoder009@gmail.com'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "List All Customers",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/customers?page=0&size=10&sort=fullNames,asc",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customers"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                },
+                {
+                  "key": "sort",
+                  "value": "fullNames,asc"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Customer by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/customers/{{customer_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customers", "{{customer_id}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update Customer",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullNames\": \"Jean Bosco Ndayisaba Updated\",\n  \"nationalId\": \"119907008765432\",\n  \"email\": \"fabricecoder009@gmail.com\",\n  \"phoneNumber\": \"+250788111222\",\n  \"address\": \"KN 100 Ave, Kigali, Rwanda\",\n  \"status\": \"ACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customers/{{customer_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customers", "{{customer_id}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Customer (Soft)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/customers/{{customer_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customers", "{{customer_id}}"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3. Meter Management",
+      "description": "Admin only. Requires {{token}}. Logs METER_CREATED, METER_UPDATED, METER_DEACTIVATED.",
+      "item": [
+        {
+          "name": "Create Meter",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"meterNumber\": \"WTR-2026-002\",\n  \"meterType\": \"WATER\",\n  \"installationDate\": \"2026-01-20\",\n  \"customerId\": \"{{customer_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/meters",
+              "host": ["{{base_url}}"],
+              "path": ["api", "meters"]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.id) {",
+                  "    pm.collectionVariables.set('meter_id', jsonData.id);",
+                  "    console.log('Meter ID:', jsonData.id);",
+                  "}",
+                  "pm.test('Status 200 - Meter created', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "List All Meters",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/meters?page=0&size=10",
+              "host": ["{{base_url}}"],
+              "path": ["api", "meters"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Meter by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/meters/{{meter_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "meters", "{{meter_id}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update Meter",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"meterNumber\": \"WTR-2026-002-UPD\",\n  \"meterType\": \"WATER\",\n  \"installationDate\": \"2026-02-15\",\n  \"customerId\": \"{{customer_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/meters/{{meter_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "meters", "{{meter_id}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Meter (Soft)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/meters/{{meter_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "meters", "{{meter_id}}"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "4. Meter Reading Capture",
+      "description": "Operator role. Requires {{token}}. Logs READING_CAPTURED notification.",
+      "item": [
+        {
+          "name": "Capture Reading",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"meterId\": \"{{meter_id}}\",\n  \"previousReading\": 500.00,\n  \"currentReading\": 720.50,\n  \"readingDate\": \"2026-05-31\",\n  \"readingMonth\": 5,\n  \"readingYear\": 2026\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/meter-readings",
+              "host": ["{{base_url}}"],
+              "path": ["api", "meter-readings"]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.id) {",
+                  "    pm.collectionVariables.set('reading_id', jsonData.id);",
+                  "    console.log('Reading ID:', jsonData.id);",
+                  "}",
+                  "pm.test('Status 200 - Reading captured', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Consumption computed', function () { pm.expect(jsonData.consumption).to.eql(220.50); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "List All Readings",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/meter-readings?page=0&size=10",
+              "host": ["{{base_url}}"],
+              "path": ["api", "meter-readings"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Reading by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/meter-readings/{{reading_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "meter-readings", "{{reading_id}}"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "5. Tariff & Configuration",
+      "description": "Admin only. Requires {{token}}. Logs TARIFF_CREATED, TARIFF_ACTIVATED, TIER_ADDED, SERVICE_CHARGE_CREATED, TAX_CONFIG_CREATED, PENALTY_CONFIG_CREATED.",
+      "item": [
+        {
+          "name": "Create Flat Tariff",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"meterType\": \"WATER\",\n  \"tariffType\": \"FLAT\",\n  \"unitPrice\": 350.00,\n  \"effectiveDate\": \"2026-01-01\",\n  \"description\": \"Water flat rate 2026\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/tariffs",
+              "host": ["{{base_url}}"],
+              "path": ["api", "tariffs"]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.id) {",
+                  "    pm.collectionVariables.set('tariff_id', jsonData.id);",
+                  "    console.log('Tariff ID:', jsonData.id);",
+                  "}",
+                  "pm.test('Status 200 - Tariff created', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Tier Tariff",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"meterType\": \"ELECTRICITY\",\n  \"tariffType\": \"TIER\",\n  \"effectiveDate\": \"2026-01-01\",\n  \"description\": \"Electricity progressive tariff 2026\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/tariffs",
+              "host": ["{{base_url}}"],
+              "path": ["api", "tariffs"]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.id) {",
+                  "    pm.collectionVariables.set('tier_tariff_id', jsonData.id);",
+                  "    console.log('Tier Tariff ID:', jsonData.id);",
+                  "}",
+                  "pm.test('Status 200 - Tier tariff created', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "List All Tariffs",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/tariffs?page=0&size=10",
+              "host": ["{{base_url}}"],
+              "path": ["api", "tariffs"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Activate Tariff",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/tariffs/{{tariff_id}}/activate",
+              "host": ["{{base_url}}"],
+              "path": ["api", "tariffs", "{{tariff_id}}", "activate"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Add Tier to Tariff",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tariffId\": \"{{tier_tariff_id}}\",\n  \"minUnits\": 0,\n  \"maxUnits\": 50,\n  \"pricePerUnit\": 200.00\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/tariffs/{{tier_tariff_id}}/tiers",
+              "host": ["{{base_url}}"],
+              "path": ["api", "tariffs", "{{tier_tariff_id}}", "tiers"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create Service Charge",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Monthly Maintenance Fee\",\n  \"amount\": 500.00,\n  \"meterType\": \"WATER\",\n  \"effectiveDate\": \"2026-01-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/service-charges",
+              "host": ["{{base_url}}"],
+              "path": ["api", "service-charges"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create Tax Config (VAT 18%)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"taxName\": \"VAT\",\n  \"rate\": 0.18,\n  \"effectiveDate\": \"2026-01-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/tax-configs",
+              "host": ["{{base_url}}"],
+              "path": ["api", "tax-configs"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create Penalty Config",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"penaltyType\": \"FIXED\",\n  \"value\": 1000.00,\n  \"gracePeriodDays\": 15,\n  \"effectiveDate\": \"2026-01-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/penalty-configs",
+              "host": ["{{base_url}}"],
+              "path": ["api", "penalty-configs"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "6. Billing Engine",
+      "description": "Generate, approve, and query bills. Logs BILL_GENERATED (DB trigger + email), BILL_APPROVED.",
+      "item": [
+        {
+          "name": "Generate Bill from Reading",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/bills/generate/{{reading_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "bills", "generate", "{{reading_id}}"]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.id) {",
+                  "    pm.collectionVariables.set('bill_id', jsonData.id);",
+                  "    pm.collectionVariables.set('bill_reference', jsonData.billReference);",
+                  "    pm.collectionVariables.set('total_amount', jsonData.totalAmount);",
+                  "    pm.collectionVariables.set('outstanding_balance', jsonData.outstandingBalance);",
+                  "    console.log('Bill ID:', jsonData.id);",
+                  "    console.log('Bill Reference:', jsonData.billReference);",
+                  "    console.log('Total Amount:', jsonData.totalAmount);",
+                  "}",
+                  "pm.test('Status 200 - Bill generated', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Status is PENDING', function () { pm.expect(jsonData.status).to.eql('PENDING'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "List All Bills",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/bills?page=0&size=10",
+              "host": ["{{base_url}}"],
+              "path": ["api", "bills"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Bill by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/bills/{{bill_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "bills", "{{bill_id}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Approve Bill",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/bills/{{bill_id}}/approve",
+              "host": ["{{base_url}}"],
+              "path": ["api", "bills", "{{bill_id}}", "approve"]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "pm.test('Status 200 - Bill approved', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Status is APPROVED', function () { pm.expect(jsonData.status).to.eql('APPROVED'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Bills by Customer",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/bills/customer/{{customer_id}}?page=0&size=10",
+              "host": ["{{base_url}}"],
+              "path": ["api", "bills", "customer", "{{customer_id}}"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "7. Payment Processing",
+      "description": "Finance role. Record full or partial payments. Logs PAYMENT_RECORDED, PARTIAL_PAYMENT_RECORDED, PAYMENT_CONFIRMED. Also triggers DB-level notification on full payment.",
+      "item": [
+        {
+          "name": "Record Partial Payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"billId\": \"{{bill_id}}\",\n  \"amountPaid\": 20000.00,\n  \"paymentMethod\": \"MOBILE_MONEY\",\n  \"paymentDate\": \"2026-06-10\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/payments",
+              "host": ["{{base_url}}"],
+              "path": ["api", "payments"]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.id) {",
+                  "    pm.collectionVariables.set('payment_id', jsonData.id);",
+                  "    console.log('Payment ID:', jsonData.id);",
+                  "}",
+                  "pm.test('Status 200 - Partial payment recorded', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Record Full Payment (Balance to Zero)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"billId\": \"{{bill_id}}\",\n  \"amountPaid\": {{outstanding_balance}},\n  \"paymentMethod\": \"BANK_TRANSFER\",\n  \"paymentDate\": \"2026-06-15\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/payments",
+              "host": ["{{base_url}}"],
+              "path": ["api", "payments"]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.id) {",
+                  "    console.log('Full Payment ID:', jsonData.id);",
+                  "}",
+                  "pm.test('Status 200 - Full payment recorded', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "List All Payments",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/payments?page=0&size=10",
+              "host": ["{{base_url}}"],
+              "path": ["api", "payments"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Payments by Bill",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/payments/bill/{{bill_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "payments", "bill", "{{bill_id}}"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "8. Notification Audit & Verification",
+      "description": "Query the notification log to verify every action was recorded. These endpoints confirm the full audit trail is working.",
+      "item": [
+        {
+          "name": "Verify: All Notifications (Full Audit Log)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/notifications",
+              "host": ["{{base_url}}"],
+              "path": ["api", "notifications"]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "pm.test('Status 200 - Audit log accessible', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Audit log is array', function () { pm.expect(jsonData).to.be.an('array'); });",
+                  "console.log('Total notifications in audit log:', jsonData.length);",
+                  "if (jsonData.length > 0) {",
+                  "    var types = jsonData.map(n => n.notificationType);",
+                  "    console.log('Notification types found:', [...new Set(types)]);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify: Notifications by Customer",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/notifications/customer/{{customer_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "notifications", "customer", "{{customer_id}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Verify: BILL_GENERATED Notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/notifications/type/BILL_GENERATED",
+              "host": ["{{base_url}}"],
+              "path": ["api", "notifications", "type", "BILL_GENERATED"]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('BILL_GENERATED found', function () { pm.expect(jsonData.length).to.be.greaterThan(0); });",
+                  "console.log('BILL_GENERATED count:', jsonData.length);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify: BILL_APPROVED Notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/notifications/type/BILL_APPROVED",
+              "host": ["{{base_url}}"],
+              "path": ["api", "notifications", "type", "BILL_APPROVED"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Verify: PAYMENT_RECORDED Notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/notifications/type/PAYMENT_RECORDED",
+              "host": ["{{base_url}}"],
+              "path": ["api", "notifications", "type", "PAYMENT_RECORDED"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Verify: PAYMENT_CONFIRMED Notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/notifications/type/PAYMENT_CONFIRMED",
+              "host": ["{{base_url}}"],
+              "path": ["api", "notifications", "type", "PAYMENT_CONFIRMED"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Verify: CUSTOMER_CREATED Notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/notifications/type/CUSTOMER_CREATED",
+              "host": ["{{base_url}}"],
+              "path": ["api", "notifications", "type", "CUSTOMER_CREATED"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Verify: METER_CREATED Notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/notifications/type/METER_CREATED",
+              "host": ["{{base_url}}"],
+              "path": ["api", "notifications", "type", "METER_CREATED"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Verify: READING_CAPTURED Notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/notifications/type/READING_CAPTURED",
+              "host": ["{{base_url}}"],
+              "path": ["api", "notifications", "type", "READING_CAPTURED"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Verify: TARIFF_ACTIVATED Notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/notifications/type/TARIFF_ACTIVATED",
+              "host": ["{{base_url}}"],
+              "path": ["api", "notifications", "type", "TARIFF_ACTIVATED"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Verify: SERVICE_CHARGE_CREATED Notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/notifications/type/SERVICE_CHARGE_CREATED",
+              "host": ["{{base_url}}"],
+              "path": ["api", "notifications", "type", "SERVICE_CHARGE_CREATED"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Verify: Notifications for Specific Bill Entity",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/notifications/entity/{{bill_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "notifications", "entity", "{{bill_id}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Verify: Notifications by Entity Type (Bill)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/notifications/entity-type/Bill",
+              "host": ["{{base_url}}"],
+              "path": ["api", "notifications", "entity-type", "Bill"]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "console.log('Running request:', pm.info.requestName);"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "console.log('Response time:', pm.response.responseTime + 'ms');"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "customer_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "meter_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "reading_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tariff_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tier_tariff_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "bill_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "bill_reference",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "payment_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "total_amount",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "outstanding_balance",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}
